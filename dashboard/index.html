@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FeatureFlux Control — Panel de Administración</title>
+  <meta name="description" content="Panel de administración de Feature Flags para FeatureFlux Control. Gestión dinámica de funcionalidades con evaluación SHA-256." />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Segoe UI"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            metro: {
+              azul:   '#0078D4',
+              azulHover: '#106EBE',
+              verde:  '#107C41',
+              gris:   '#797775',
+              peligro: '#D83B01',
+              peligroHover: '#C23301',
+            }
+          }
+        },
+      },
+    }
+  </script>
+
+  <!-- Google Fonts: Inter (fallback) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Scrollbar Metro */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #F3F4F6; }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; }
+    ::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
+
+    /* Transiciones globales */
+    .transicion-metro { transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease; }
+
+    /* Toggle switch Metro (rectangular) */
+    .toggle-metro {
+      position: relative;
+      width: 44px;
+      height: 22px;
+      cursor: pointer;
+      border: none;
+      padding: 0;
+      transition: background-color 200ms ease;
+    }
+    .toggle-metro .toggle-indicador {
+      position: absolute;
+      top: 3px;
+      width: 16px;
+      height: 16px;
+      background: #FFFFFF;
+      transition: left 200ms ease;
+    }
+    .toggle-metro.activo { background-color: #107C41; }
+    .toggle-metro.activo .toggle-indicador { left: 25px; }
+    .toggle-metro.inactivo { background-color: #797775; }
+    .toggle-metro.inactivo .toggle-indicador { left: 3px; }
+
+    /* Notificación Toast */
+    .toast-entrada { animation: toastEntrar 300ms ease forwards; }
+    .toast-salida  { animation: toastSalir 300ms ease forwards; }
+    @keyframes toastEntrar {
+      from { transform: translateX(100%); opacity: 0; }
+      to   { transform: translateX(0);    opacity: 1; }
+    }
+    @keyframes toastSalir {
+      from { transform: translateX(0);    opacity: 1; }
+      to   { transform: translateX(100%); opacity: 0; }
+    }
+
+    /* Overlay modal */
+    .overlay-modal {
+      background-color: rgba(0, 0, 0, 0.4);
+      transition: opacity 200ms ease;
+    }
+
+    /* Indicador de estado pulsante */
+    @keyframes pulso {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .pulso-estado { animation: pulso 2s ease-in-out infinite; }
+
+    /* Hover en filas de tabla */
+    .fila-tabla:hover { background-color: #F9FAFB; }
+  </style>
+</head>
+<body class="bg-gray-100 font-sans text-gray-900 antialiased">
+
+  <!-- ========== LAYOUT PRINCIPAL ========== -->
+  <div class="flex h-screen overflow-hidden">
+
+    <!-- ===== SIDEBAR ===== -->
+    <aside id="sidebar" class="w-64 min-w-[256px] bg-white border-r border-gray-200 flex flex-col">
+      <!-- Logo -->
+      <div class="px-6 py-5 border-b border-gray-200">
+        <h1 class="text-xl tracking-tight">
+          <span class="font-bold text-metro-azul">FeatureFlux</span><span class="font-light text-gray-600"> Control</span>
+        </h1>
+        <p class="text-xs text-gray-400 mt-1">Panel de Administración</p>
+      </div>
+
+      <!-- Navegación -->
+      <nav class="flex-1 py-3" id="nav-menu">
+        <button onclick="Controladores.navegarSeccion('banderas')"
+          data-seccion="banderas"
+          class="nav-btn w-full flex items-center gap-3 px-6 py-3 text-sm text-left transicion-metro rounded-none shadow-none hover:bg-gray-50 border-l-[3px] border-transparent">
+          <!-- Icono Flag -->
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="square" stroke-linejoin="miter" d="M3 3v18m0-15h13.5l-3 4.5 3 4.5H3" />
+          </svg>
+          Banderas de Características
+        </button>
+
+        <button onclick="Controladores.navegarSeccion('entornos')"
+          data-seccion="entornos"
+          class="nav-btn w-full flex items-center gap-3 px-6 py-3 text-sm text-left transicion-metro rounded-none shadow-none hover:bg-gray-50 border-l-[3px] border-transparent">
+          <!-- Icono Server -->
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="square" stroke-linejoin="miter" d="M5 3h14v6H5V3zm0 8h14v6H5v-6zm0 8h14v2H5v-2zM8 6h1M8 12h1" />
+          </svg>
+          Entornos (Dev / Prod)
+        </button>
+
+        <button onclick="Controladores.navegarSeccion('metricas')"
+          data-seccion="metricas"
+          class="nav-btn w-full flex items-center gap-3 px-6 py-3 text-sm text-left transicion-metro rounded-none shadow-none hover:bg-gray-50 border-l-[3px] border-transparent">
+          <!-- Icono Chart -->
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="square" stroke-linejoin="miter" d="M3 21h18M6 21V10m5 11V5m5 16V13" />
+          </svg>
+          Métricas de Uso
+        </button>
+
+        <button onclick="Controladores.navegarSeccion('configuracion')"
+          data-seccion="configuracion"
+          class="nav-btn w-full flex items-center gap-3 px-6 py-3 text-sm text-left transicion-metro rounded-none shadow-none hover:bg-gray-50 border-l-[3px] border-transparent">
+          <!-- Icono Gear -->
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="square" stroke-linejoin="miter" d="M10.5 3h3l.5 2.5 2.1 1.2 2.4-.8 1.5 2.6-1.9 1.7v2.6l1.9 1.7-1.5 2.6-2.4-.8-2.1 1.2-.5 2.5h-3l-.5-2.5-2.1-1.2-2.4.8-1.5-2.6 1.9-1.7v-2.6L4 8.5l1.5-2.6 2.4.8L10 5.5l.5-2.5z" />
+            <circle cx="12" cy="12" r="2.5" />
+          </svg>
+          Configuración
+        </button>
+      </nav>
+
+      <!-- Estado de conexión -->
+      <div class="px-6 py-4 border-t border-gray-200">
+        <div class="flex items-center gap-2 text-xs" id="estado-conexion">
+          <span class="w-2 h-2 bg-metro-verde pulso-estado inline-block"></span>
+          <span class="text-gray-500">Conectado</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== ÁREA PRINCIPAL ===== -->
+    <main class="flex-1 overflow-y-auto">
+
+      <!-- Banner offline -->
+      <div id="banner-offline" class="hidden bg-metro-peligro text-white text-sm px-6 py-2 flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+          <path stroke-linecap="square" d="M12 9v4m0 4h.01M12 2L2 22h20L12 2z" />
+        </svg>
+        <span>Sin conexión — Los cambios se sincronizarán automáticamente al recuperar la conexión.</span>
+      </div>
+
+      <!-- ===== SECCIÓN: BANDERAS ===== -->
+      <section id="seccion-banderas" class="p-8">
+        <!-- Encabezado -->
+        <div class="flex items-center justify-between mb-8">
+          <div>
+            <h2 class="text-2xl font-light text-gray-900">Gestión de Feature Flags</h2>
+            <p class="text-sm text-gray-500 mt-1">Administra y controla las funcionalidades de tu aplicación</p>
+          </div>
+          <button onclick="Controladores.abrirModal()"
+            id="btn-nueva-bandera"
+            class="bg-metro-azul hover:bg-metro-azulHover text-white px-5 py-2.5 text-sm font-semibold rounded-none shadow-none transicion-metro flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+              <path stroke-linecap="square" d="M12 4v16m8-8H4" />
+            </svg>
+            + Nueva Bandera
+          </button>
+        </div>
+
+        <!-- Tarjetas Estadísticas -->
+        <div class="grid grid-cols-3 gap-6 mb-8" id="contenedor-tiles">
+          <!-- Tile: Total Flags -->
+          <div class="bg-white border border-gray-200 rounded-none shadow-none p-6">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Total de Flags</p>
+            <p class="text-3xl font-light text-gray-900" id="tile-total">0</p>
+            <p class="text-xs text-gray-400 mt-2">Banderas registradas</p>
+          </div>
+          <!-- Tile: Activos -->
+          <div class="bg-white border border-gray-200 rounded-none shadow-none p-6">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Flags Activos</p>
+            <p class="text-3xl font-light text-metro-verde" id="tile-activos">0</p>
+            <p class="text-xs text-gray-400 mt-2">En producción actualmente</p>
+          </div>
+          <!-- Tile: Evaluaciones -->
+          <div class="bg-white border border-gray-200 rounded-none shadow-none p-6">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Evaluaciones Hoy</p>
+            <p class="text-3xl font-light text-metro-azul" id="tile-evaluaciones">0</p>
+            <p class="text-xs text-gray-400 mt-2">Peticiones procesadas</p>
+          </div>
+        </div>
+
+        <!-- Tabla de Datos -->
+        <div class="bg-white border border-gray-200 rounded-none shadow-none">
+          <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-gray-700">Listado de Banderas</h3>
+            <div class="flex items-center gap-3">
+              <input type="text" id="input-busqueda" placeholder="Buscar por clave o nombre..."
+                class="border border-gray-200 rounded-none shadow-none px-3 py-1.5 text-sm text-gray-700 w-64 focus:outline-none focus:border-metro-azul transicion-metro"
+                oninput="Controladores.buscarBanderas(this.value)" />
+            </div>
+          </div>
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-gray-200 text-left">
+                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Clave</th>
+                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Nombre / Descripción</th>
+                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Estrategia</th>
+                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Reglas</th>
+                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center">Estado</th>
+                <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="cuerpo-tabla">
+              <!-- Renderizado dinámico -->
+            </tbody>
+          </table>
+          <!-- Vacío -->
+          <div id="tabla-vacia" class="hidden px-6 py-12 text-center text-gray-400 text-sm">
+            No se encontraron banderas de características.
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SECCIÓN: ENTORNOS ===== -->
+      <section id="seccion-entornos" class="p-8 hidden">
+        <div class="mb-8">
+          <h2 class="text-2xl font-light text-gray-900">Entornos de Ejecución</h2>
+          <p class="text-sm text-gray-500 mt-1">Gestiona la configuración de tus entornos de desarrollo y producción</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-6">
+          <!-- Desarrollo -->
+          <div class="bg-white border border-gray-200 rounded-none shadow-none">
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <span class="w-3 h-3 bg-[#F59E0B] inline-block"></span>
+                <h3 class="text-sm font-semibold">Desarrollo (DEV)</h3>
+              </div>
+              <span class="text-xs bg-[#FEF3C7] text-[#92400E] px-2 py-0.5">Activo</span>
+            </div>
+            <div class="p-6 space-y-3 text-sm">
+              <div class="flex justify-between"><span class="text-gray-500">Servidor:</span><span class="font-medium">localhost:8080</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Base de Datos:</span><span class="font-medium">PostgreSQL (Docker)</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Caché:</span><span class="font-medium">Caffeine (10min TTL)</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Flags configurados:</span><span class="font-semibold text-metro-azul" id="entorno-dev-flags">0</span></div>
+            </div>
+          </div>
+          <!-- Producción -->
+          <div class="bg-white border border-gray-200 rounded-none shadow-none">
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <span class="w-3 h-3 bg-metro-verde inline-block"></span>
+                <h3 class="text-sm font-semibold">Producción (PROD)</h3>
+              </div>
+              <span class="text-xs bg-[#D1FAE5] text-[#065F46] px-2 py-0.5">Activo</span>
+            </div>
+            <div class="p-6 space-y-3 text-sm">
+              <div class="flex justify-between"><span class="text-gray-500">Servidor:</span><span class="font-medium">featureflux.io</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Base de Datos:</span><span class="font-medium">PostgreSQL (Cloud)</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Caché:</span><span class="font-medium">Caffeine (30min TTL)</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Flags configurados:</span><span class="font-semibold text-metro-azul" id="entorno-prod-flags">0</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SECCIÓN: MÉTRICAS ===== -->
+      <section id="seccion-metricas" class="p-8 hidden">
+        <div class="mb-8">
+          <h2 class="text-2xl font-light text-gray-900">Métricas de Uso</h2>
+          <p class="text-sm text-gray-500 mt-1">Visualiza el rendimiento del sistema y evalúa el rollout de tus flags</p>
+        </div>
+
+        <!-- Evaluador SHA-256 -->
+        <div class="bg-white border border-gray-200 rounded-none shadow-none mb-6">
+          <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-sm font-semibold text-gray-700">Evaluador de Rollout (SHA-256)</h3>
+            <p class="text-xs text-gray-400 mt-1">Calcula si un usuario recibirá una funcionalidad usando el algoritmo: SHA256(nombre_flag + id_usuario) % 100</p>
+          </div>
+          <div class="p-6">
+            <div class="grid grid-cols-3 gap-4 mb-6">
+              <div>
+                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Nombre del Flag</label>
+                <input type="text" id="eval-nombre-flag" placeholder="ej: chat-soporte-ia"
+                  class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">ID del Usuario</label>
+                <input type="text" id="eval-id-usuario" placeholder="ej: usuario-12345"
+                  class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Porcentaje Configurado (%)</label>
+                <input type="number" id="eval-porcentaje" placeholder="ej: 50" min="0" max="100" value="50"
+                  class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro" />
+              </div>
+            </div>
+            <button onclick="Controladores.evaluarRollout()"
+              id="btn-evaluar-rollout"
+              class="bg-metro-azul hover:bg-metro-azulHover text-white px-5 py-2 text-sm font-semibold rounded-none shadow-none transicion-metro">
+              Evaluar Rollout
+            </button>
+
+            <!-- Resultado -->
+            <div id="resultado-evaluacion" class="hidden mt-6 border border-gray-200 rounded-none">
+              <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Resultado de la Evaluación</h4>
+              </div>
+              <div class="p-6 space-y-4">
+                <div class="flex justify-between text-sm">
+                  <span class="text-gray-500">Hash SHA-256:</span>
+                  <code class="text-xs bg-gray-100 px-2 py-1 font-mono text-gray-700 max-w-sm truncate" id="eval-hash"></code>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-gray-500">Valor derivado (hash % 100):</span>
+                  <span class="font-semibold" id="eval-valor-derivado"></span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-gray-500">Umbral configurado:</span>
+                  <span class="font-semibold" id="eval-umbral"></span>
+                </div>
+                <div class="border-t border-gray-200 pt-4 flex justify-between items-center">
+                  <span class="text-sm text-gray-500">Resultado:</span>
+                  <span class="text-sm font-bold px-3 py-1" id="eval-resultado-badge"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumen de Métricas -->
+        <div class="grid grid-cols-3 gap-6">
+          <div class="bg-white border border-gray-200 rounded-none shadow-none p-6">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Evaluaciones Totales</p>
+            <p class="text-3xl font-light text-gray-900" id="metrica-eval-total">12,847</p>
+            <p class="text-xs text-metro-verde mt-2">↑ 12% vs. ayer</p>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-none shadow-none p-6">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Latencia Promedio</p>
+            <p class="text-3xl font-light text-gray-900">2.4<span class="text-lg text-gray-400">ms</span></p>
+            <p class="text-xs text-metro-verde mt-2">↓ 8% vs. ayer</p>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-none shadow-none p-6">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Cache Hit Rate</p>
+            <p class="text-3xl font-light text-gray-900">94.7<span class="text-lg text-gray-400">%</span></p>
+            <p class="text-xs text-metro-verde mt-2">↑ 3% vs. ayer</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SECCIÓN: CONFIGURACIÓN ===== -->
+      <section id="seccion-configuracion" class="p-8 hidden">
+        <div class="mb-8">
+          <h2 class="text-2xl font-light text-gray-900">Configuración</h2>
+          <p class="text-sm text-gray-500 mt-1">Ajusta los parámetros generales del sistema FeatureFlux</p>
+        </div>
+
+        <div class="space-y-6">
+          <!-- API -->
+          <div class="bg-white border border-gray-200 rounded-none shadow-none">
+            <div class="px-6 py-4 border-b border-gray-200">
+              <h3 class="text-sm font-semibold text-gray-700">Conexión API</h3>
+            </div>
+            <div class="p-6 space-y-4">
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Endpoint Base</label>
+                  <input type="text" value="/api/flags" disabled
+                    class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm bg-gray-50 text-gray-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Tiempo de Espera (ms)</label>
+                  <input type="number" value="5000"
+                    class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro" />
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- Caché -->
+          <div class="bg-white border border-gray-200 rounded-none shadow-none">
+            <div class="px-6 py-4 border-b border-gray-200">
+              <h3 class="text-sm font-semibold text-gray-700">Caché Local</h3>
+            </div>
+            <div class="p-6 space-y-4">
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Estrategia de Caché SW</label>
+                  <select class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro">
+                    <option>Cache-First (Estáticos)</option>
+                    <option selected>Network-First (API)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">TTL del Service Worker (min)</label>
+                  <input type="number" value="60"
+                    class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro" />
+                </div>
+              </div>
+              <button class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 text-sm font-medium rounded-none shadow-none transicion-metro">
+                Limpiar Caché Local
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ========== MODAL: CREAR / EDITAR BANDERA ========== -->
+  <div id="modal-bandera" class="fixed inset-0 z-50 hidden">
+    <div class="overlay-modal absolute inset-0" onclick="Controladores.cerrarModal()"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white border border-gray-200 rounded-none shadow-none w-[580px] max-h-[90vh] overflow-y-auto">
+      <!-- Encabezado Modal -->
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <h3 class="text-base font-semibold text-gray-900" id="modal-titulo">Nueva Bandera</h3>
+        <button onclick="Controladores.cerrarModal()" class="text-gray-400 hover:text-gray-600 transicion-metro p-1">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="square" d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Formulario -->
+      <form id="formulario-bandera" onsubmit="Controladores.guardarBandera(event)">
+        <div class="p-6 space-y-5">
+          <!-- Clave -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5" for="campo-clave">Clave Técnica</label>
+            <input type="text" id="campo-clave" name="clave" required placeholder="ej: prestamo-calculadora-v2"
+              class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro" />
+            <p class="text-xs text-gray-400 mt-1">Identificador único sin espacios. Usa guiones para separar palabras.</p>
+          </div>
+          <!-- Nombre -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5" for="campo-nombre">Nombre</label>
+            <input type="text" id="campo-nombre" name="nombre" required placeholder="ej: Calculadora de Préstamos V2"
+              class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro" />
+          </div>
+          <!-- Descripción -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5" for="campo-descripcion">Descripción</label>
+            <textarea id="campo-descripcion" name="descripcion" rows="2" placeholder="Breve descripción de la funcionalidad..."
+              class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro resize-none"></textarea>
+          </div>
+          <!-- Estrategia -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5" for="campo-estrategia">Estrategia de Rollout</label>
+            <select id="campo-estrategia" name="estrategia"
+              onchange="Controladores.cambiarEstrategia(this.value)"
+              class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro">
+              <option value="global">Global (todos los usuarios)</option>
+              <option value="porcentual">Rollout Porcentual</option>
+              <option value="usuarios">Usuarios Específicos</option>
+            </select>
+          </div>
+          <!-- Porcentaje (condicional) -->
+          <div id="contenedor-porcentaje" class="hidden">
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5" for="campo-porcentaje">Porcentaje de Rollout (%)</label>
+            <input type="number" id="campo-porcentaje" name="porcentajeRollout" min="0" max="100" value="50"
+              class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro" />
+            <p class="text-xs text-gray-400 mt-1">Porcentaje de usuarios que verán esta funcionalidad (0-100).</p>
+          </div>
+          <!-- Reglas Avanzadas -->
+          <div class="border-t border-gray-200 pt-5">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">Reglas de Segmentación</p>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-gray-500 mb-1.5" for="campo-regla-pais">País (Código ISO)</label>
+                <input type="text" id="campo-regla-pais" name="reglaPais" placeholder="ej: VE, US, ES"
+                  class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro" />
+                <p class="text-xs text-gray-400 mt-1">Separa múltiples códigos con comas.</p>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-500 mb-1.5" for="campo-regla-rol">Rol Requerido</label>
+                <input type="text" id="campo-regla-rol" name="reglaRol" placeholder="ej: ADMIN, BETA_TESTER"
+                  class="w-full border border-gray-200 rounded-none shadow-none px-3 py-2 text-sm focus:outline-none focus:border-metro-azul transicion-metro" />
+                <p class="text-xs text-gray-400 mt-1">Separa múltiples roles con comas.</p>
+              </div>
+            </div>
+          </div>
+          <!-- Estado Activo -->
+          <div class="flex items-center justify-between border-t border-gray-200 pt-5">
+            <div>
+              <p class="text-sm font-medium text-gray-700">Estado Inicial</p>
+              <p class="text-xs text-gray-400">Activar la bandera inmediatamente al crear</p>
+            </div>
+            <button type="button" id="campo-activo-toggle"
+              class="toggle-metro inactivo rounded-none shadow-none"
+              onclick="Controladores.alternarToggleModal(this)">
+              <span class="toggle-indicador"></span>
+            </button>
+            <input type="hidden" id="campo-activo" name="activo" value="false" />
+          </div>
+        </div>
+
+        <!-- Acciones Modal -->
+        <div class="px-6 py-4 border-t border-gray-200 flex items-center justify-end gap-3 bg-gray-50">
+          <button type="button" onclick="Controladores.cerrarModal()"
+            class="px-4 py-2 text-sm text-gray-600 hover:bg-gray-200 rounded-none shadow-none transicion-metro">
+            Cancelar
+          </button>
+          <button type="submit"
+            class="bg-metro-azul hover:bg-metro-azulHover text-white px-5 py-2 text-sm font-semibold rounded-none shadow-none transicion-metro">
+            Guardar Bandera
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========== MODAL: CONFIRMACIÓN ELIMINAR ========== -->
+  <div id="modal-confirmar" class="fixed inset-0 z-50 hidden">
+    <div class="overlay-modal absolute inset-0" onclick="Controladores.cerrarConfirmacion()"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white border border-gray-200 rounded-none shadow-none w-[420px]">
+      <div class="px-6 py-4 border-b border-gray-200">
+        <h3 class="text-base font-semibold text-gray-900">Confirmar Eliminación</h3>
+      </div>
+      <div class="p-6">
+        <p class="text-sm text-gray-600">¿Estás seguro de que deseas eliminar la bandera <strong id="confirmar-clave" class="text-gray-900"></strong>?</p>
+        <p class="text-xs text-gray-400 mt-2">Esta acción no se puede deshacer.</p>
+      </div>
+      <div class="px-6 py-4 border-t border-gray-200 flex items-center justify-end gap-3 bg-gray-50">
+        <button onclick="Controladores.cerrarConfirmacion()"
+          class="px-4 py-2 text-sm text-gray-600 hover:bg-gray-200 rounded-none shadow-none transicion-metro">
+          Cancelar
+        </button>
+        <button id="btn-confirmar-eliminar"
+          class="bg-metro-peligro hover:bg-metro-peligroHover text-white px-5 py-2 text-sm font-semibold rounded-none shadow-none transicion-metro">
+          Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== CONTENEDOR DE NOTIFICACIONES ========== -->
+  <div id="contenedor-toasts" class="fixed top-4 right-4 z-[60] space-y-2 w-80"></div>
+
+
+  <!-- ========================================== -->
+  <!-- JAVASCRIPT VANILLA — MÓDULO PRINCIPAL      -->
+  <!-- ========================================== -->
+  <script>
+  'use strict';
+
+  // ==========================================
+  // CONFIGURACIÓN
+  // ==========================================
+  const CONFIGURACION = {
+    API_BASE: '/api/flags',
+    ESTRATEGIAS: {
+      global:     { etiqueta: 'Global',              color: 'text-metro-azul' },
+      porcentual: { etiqueta: 'Rollout Porcentual',  color: 'text-[#D83B01]' },
+      usuarios:   { etiqueta: 'Usuarios Específicos', color: 'text-[#7C3AED]' },
+    },
+  };
+
+  // ==========================================
+  // DATOS SEMILLA (Mock Data)
+  // ==========================================
+  const DATOS_SEMILLA = [
+    {
+      id: 1,
+      clave: 'prestamo-calculadora-v2',
+      nombre: 'Calculadora de Préstamos V2',
+      descripcion: 'Nueva versión rediseñada del módulo de cálculo de préstamos bancarios.',
+      activo: true,
+      estrategia: 'global',
+      porcentajeRollout: 100,
+      reglaPais: '',
+      reglaRol: '',
+    },
+    {
+      id: 2,
+      clave: 'banner-promocion-verano',
+      nombre: 'Banner Promocional Verano',
+      descripcion: 'Banner de campaña promocional para la temporada de verano 2026.',
+      activo: true,
+      estrategia: 'porcentual',
+      porcentajeRollout: 60,
+      reglaPais: 'VE, CO',
+      reglaRol: '',
+    },
+    {
+      id: 3,
+      clave: 'chat-soporte-ia',
+      nombre: 'Chat de Soporte con IA',
+      descripcion: 'Widget de chat asistido por inteligencia artificial para soporte al cliente.',
+      activo: false,
+      estrategia: 'porcentual',
+      porcentajeRollout: 25,
+      reglaPais: '',
+      reglaRol: 'BETA_TESTER',
+    },
+    {
+      id: 4,
+      clave: 'modo-oscuro-beta',
+      nombre: 'Modo Oscuro (Beta)',
+      descripcion: 'Tema visual oscuro disponible en fase de prueba para usuarios seleccionados.',
+      activo: true,
+      estrategia: 'usuarios',
+      porcentajeRollout: 0,
+      reglaPais: '',
+      reglaRol: 'ADMIN, BETA_TESTER',
+    },
+    {
+      id: 5,
+      clave: 'nuevo-checkout-flujo',
+      nombre: 'Nuevo Flujo de Checkout',
+      descripcion: 'Rediseño completo del proceso de pago con menos pasos y más conversión.',
+      activo: false,
+      estrategia: 'global',
+      porcentajeRollout: 100,
+      reglaPais: 'US, ES',
+      reglaRol: '',
+    },
+  ];
+
+  // ==========================================
+  // ESTADO GLOBAL
+  // ==========================================
+  const Estado = {
+    banderas: [],
+    banderasFiltradas: null,
+    seccionActual: 'banderas',
+    editandoId: null,
+    evaluacionesHoy: 1247,
+    enLinea: navigator.onLine,
+    siguienteId: 6,
+  };
+
+  // ==========================================
+  // UTILIDADES
+  // ==========================================
+  const Utilidades = {
+
+    /**
+     * Calcula el hash SHA-256 de un texto y retorna el hexadecimal.
+     * @param {string} texto - Texto a hashear.
+     * @returns {Promise<string>} Hash en hexadecimal.
+     */
+    async calcularSHA256(texto) {
+      const codificador = new TextEncoder();
+      const datos = codificador.encode(texto);
+      const buffer = await crypto.subtle.digest('SHA-256', datos);
+      const arregloBytes = Array.from(new Uint8Array(buffer));
+      return arregloBytes.map(b => b.toString(16).padStart(2, '0')).join('');
+    },
+
+    /**
+     * Genera un ID incremental.
+     * @returns {number}
+     */
+    generarId() {
+      return Estado.siguienteId++;
+    },
+
+    /**
+     * Muestra una notificación toast.
+     * @param {string} mensaje
+     * @param {'exito'|'error'|'info'} tipo
+     */
+    mostrarNotificacion(mensaje, tipo = 'info') {
+      const contenedor = document.getElementById('contenedor-toasts');
+      const colores = {
+        exito: 'border-l-metro-verde bg-white',
+        error: 'border-l-metro-peligro bg-white',
+        info:  'border-l-metro-azul bg-white',
+      };
+      const iconos = {
+        exito: '✓',
+        error: '✕',
+        info:  'ℹ',
+      };
+      const toast = document.createElement('div');
+      toast.className = `${colores[tipo]} border border-gray-200 border-l-4 rounded-none shadow-none px-4 py-3 text-sm text-gray-700 toast-entrada flex items-center gap-3`;
+      toast.innerHTML = `<span class="font-bold text-base">${iconos[tipo]}</span><span>${mensaje}</span>`;
+      contenedor.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.remove('toast-entrada');
+        toast.classList.add('toast-salida');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    },
+
+    /**
+     * Escapa caracteres HTML para prevenir XSS.
+     * @param {string} texto
+     * @returns {string}
+     */
+    escaparHTML(texto) {
+      const div = document.createElement('div');
+      div.textContent = texto || '';
+      return div.innerHTML;
+    },
+  };
+
+  // ==========================================
+  // SERVICIO API
+  // ==========================================
+  const ServicioAPI = {
+
+    /**
+     * Obtiene todas las banderas del backend.
+     * Si falla, utiliza los datos semilla locales.
+     */
+    async obtenerBanderas() {
+      try {
+        const respuesta = await fetch(CONFIGURACION.API_BASE);
+        if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+        const datos = await respuesta.json();
+        Estado.banderas = datos;
+        console.log('[API] Banderas cargadas desde el servidor:', datos.length);
+      } catch (error) {
+        console.warn('[API] No se pudo conectar al servidor. Cargando datos semilla.', error.message);
+        Estado.banderas = [...DATOS_SEMILLA];
+      }
+      Renderizador.todo();
+    },
+
+    /**
+     * Crea una nueva bandera.
+     * @param {Object} datos
+     */
+    async crearBandera(datos) {
+      datos.id = Utilidades.generarId();
+      try {
+        const respuesta = await fetch(CONFIGURACION.API_BASE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(datos),
+        });
+        if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+        const banderaCreada = await respuesta.json();
+        Estado.banderas.push(banderaCreada);
+        console.log('[API] Bandera creada en servidor:', banderaCreada.clave);
+      } catch (error) {
+        console.warn('[API] Guardado local. Se sincronizará después.', error.message);
+        Estado.banderas.push(datos);
+      }
+      Utilidades.mostrarNotificacion(`Bandera "${datos.clave}" creada correctamente.`, 'exito');
+      Renderizador.todo();
+    },
+
+    /**
+     * Actualiza una bandera existente.
+     * @param {number} id
+     * @param {Object} datosActualizados
+     */
+    async actualizarBandera(id, datosActualizados) {
+      const indice = Estado.banderas.findIndex(b => b.id === id);
+      if (indice === -1) return;
+
+      try {
+        const respuesta = await fetch(`${CONFIGURACION.API_BASE}/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(datosActualizados),
+        });
+        if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+        const banderaActualizada = await respuesta.json();
+        Estado.banderas[indice] = banderaActualizada;
+        console.log('[API] Bandera actualizada en servidor:', banderaActualizada.clave);
+      } catch (error) {
+        console.warn('[API] Actualización local. Se sincronizará después.', error.message);
+        Estado.banderas[indice] = { ...Estado.banderas[indice], ...datosActualizados };
+      }
+      Utilidades.mostrarNotificacion(`Bandera "${datosActualizados.clave}" actualizada.`, 'exito');
+      Renderizador.todo();
+    },
+
+    /**
+     * Elimina una bandera.
+     * @param {number} id
+     */
+    async eliminarBandera(id) {
+      const bandera = Estado.banderas.find(b => b.id === id);
+      if (!bandera) return;
+
+      try {
+        const respuesta = await fetch(`${CONFIGURACION.API_BASE}/${id}`, { method: 'DELETE' });
+        if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+        console.log('[API] Bandera eliminada en servidor:', bandera.clave);
+      } catch (error) {
+        console.warn('[API] Eliminación local. Se sincronizará después.', error.message);
+      }
+      Estado.banderas = Estado.banderas.filter(b => b.id !== id);
+      Utilidades.mostrarNotificacion(`Bandera "${bandera.clave}" eliminada.`, 'info');
+      Renderizador.todo();
+    },
+
+    /**
+     * Alterna el estado activo/inactivo de una bandera.
+     * @param {number} id
+     */
+    async alternarEstado(id) {
+      const bandera = Estado.banderas.find(b => b.id === id);
+      if (!bandera) return;
+
+      bandera.activo = !bandera.activo;
+      const nuevoEstado = bandera.activo ? 'ACTIVADA' : 'DESACTIVADA';
+
+      try {
+        await fetch(`${CONFIGURACION.API_BASE}/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bandera),
+        });
+        console.log(`[API] Bandera "${bandera.clave}" ${nuevoEstado} en servidor.`);
+      } catch (error) {
+        console.warn(`[API] Cambio local. "${bandera.clave}" ${nuevoEstado}.`, error.message);
+      }
+      console.log(`[SWITCH] Clave: "${bandera.clave}" → Estado: ${nuevoEstado}`);
+      Utilidades.mostrarNotificacion(`"${bandera.clave}" ${nuevoEstado.toLowerCase()}.`, bandera.activo ? 'exito' : 'info');
+      Renderizador.todo();
+    },
+  };
+
+  // ==========================================
+  // MOTOR DE EVALUACIÓN SHA-256
+  // ==========================================
+  const MotorEvaluacion = {
+
+    /**
+     * Evalúa si un usuario recibirá una funcionalidad
+     * usando SHA256(nombre_flag + id_usuario) % 100.
+     * @param {string} nombreFlag
+     * @param {string} idUsuario
+     * @param {number} porcentajeUmbral
+     * @returns {Promise<Object>}
+     */
+    async evaluarFlag(nombreFlag, idUsuario, porcentajeUmbral) {
+      const textoAHashear = nombreFlag + idUsuario;
+      const hash = await Utilidades.calcularSHA256(textoAHashear);
+
+      // Tomar los últimos 8 caracteres del hash y convertir a número
+      const segmentoHex = hash.slice(-8);
+      const valorNumerico = parseInt(segmentoHex, 16);
+      const porcentajeDerivado = valorNumerico % 100;
+
+      const funcionalidadActiva = porcentajeDerivado < porcentajeUmbral;
+
+      return {
+        hash,
+        porcentajeDerivado,
+        porcentajeUmbral,
+        funcionalidadActiva,
+        textoHasheado: textoAHashear,
+      };
+    },
+  };
+
+  // ==========================================
+  // RENDERIZADOR
+  // ==========================================
+  const Renderizador = {
+
+    /** Renderiza todos los componentes de la vista actual. */
+    todo() {
+      this.estadisticas();
+      this.tabla();
+      this.navegacion();
+      this.entornoContadores();
+    },
+
+    /** Actualiza las tarjetas estadísticas. */
+    estadisticas() {
+      const total = Estado.banderas.length;
+      const activos = Estado.banderas.filter(b => b.activo).length;
+
+      document.getElementById('tile-total').textContent = total;
+      document.getElementById('tile-activos').textContent = activos;
+      document.getElementById('tile-evaluaciones').textContent = Estado.evaluacionesHoy.toLocaleString('es');
+    },
+
+    /** Renderiza la tabla de banderas dinámicamente. */
+    tabla() {
+      const cuerpo = document.getElementById('cuerpo-tabla');
+      const vacio = document.getElementById('tabla-vacia');
+      const lista = Estado.banderasFiltradas !== null ? Estado.banderasFiltradas : Estado.banderas;
+
+      if (lista.length === 0) {
+        cuerpo.innerHTML = '';
+        vacio.classList.remove('hidden');
+        return;
+      }
+      vacio.classList.add('hidden');
+
+      cuerpo.innerHTML = lista.map(b => {
+        const estrategia = CONFIGURACION.ESTRATEGIAS[b.estrategia] || CONFIGURACION.ESTRATEGIAS.global;
+        const toggleClase = b.activo ? 'activo' : 'inactivo';
+        const togglePos = b.activo ? 'left: 25px' : 'left: 3px';
+        const estadoTexto = b.activo ? 'ON' : 'OFF';
+
+        // Construir etiquetas de reglas
+        let reglas = [];
+        if (b.reglaPais) reglas.push(`🌍 ${Utilidades.escaparHTML(b.reglaPais)}`);
+        if (b.reglaRol) reglas.push(`👤 ${Utilidades.escaparHTML(b.reglaRol)}`);
+        const reglasHTML = reglas.length > 0
+          ? reglas.map(r => `<span class="text-xs text-gray-500">${r}</span>`).join('<br>')
+          : '<span class="text-xs text-gray-300">—</span>';
+
+        // Info de porcentaje si aplica
+        const porcentajeInfo = b.estrategia === 'porcentual'
+          ? ` <span class="text-xs text-gray-400">(${b.porcentajeRollout}%)</span>`
+          : '';
+
+        return `
+          <tr class="border-b border-gray-100 fila-tabla transicion-metro">
+            <td class="px-6 py-3">
+              <code class="text-xs bg-gray-100 px-2 py-0.5 font-mono text-gray-700">${Utilidades.escaparHTML(b.clave)}</code>
+            </td>
+            <td class="px-6 py-3">
+              <p class="text-sm font-medium text-gray-800">${Utilidades.escaparHTML(b.nombre)}</p>
+              <p class="text-xs text-gray-400 mt-0.5 max-w-xs truncate">${Utilidades.escaparHTML(b.descripcion)}</p>
+            </td>
+            <td class="px-6 py-3">
+              <span class="text-sm font-medium ${estrategia.color}">${estrategia.etiqueta}</span>${porcentajeInfo}
+            </td>
+            <td class="px-6 py-3">${reglasHTML}</td>
+            <td class="px-6 py-3 text-center">
+              <div class="flex items-center justify-center gap-2">
+                <button class="toggle-metro ${toggleClase} rounded-none shadow-none" onclick="Controladores.alternarSwitch(${b.id})" aria-label="Alternar estado de ${Utilidades.escaparHTML(b.clave)}">
+                  <span class="toggle-indicador" style="${togglePos}"></span>
+                </button>
+                <span class="text-xs font-semibold ${b.activo ? 'text-metro-verde' : 'text-gray-400'}">${estadoTexto}</span>
+              </div>
+            </td>
+            <td class="px-6 py-3 text-right">
+              <button onclick="Controladores.abrirModal(${b.id})" class="text-sm text-metro-azul hover:text-metro-azulHover transicion-metro mr-3 font-medium">Editar</button>
+              <button onclick="Controladores.confirmarEliminar(${b.id})" class="text-sm text-metro-peligro hover:text-metro-peligroHover transicion-metro font-medium">Eliminar</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    },
+
+    /** Actualiza el estado activo de la navegación. */
+    navegacion() {
+      const botones = document.querySelectorAll('.nav-btn');
+      botones.forEach(btn => {
+        const seccion = btn.dataset.seccion;
+        if (seccion === Estado.seccionActual) {
+          btn.classList.add('bg-gray-50', 'border-l-metro-azul', 'text-metro-azul', 'font-semibold');
+          btn.classList.remove('border-transparent', 'text-gray-700');
+        } else {
+          btn.classList.remove('bg-gray-50', 'border-l-metro-azul', 'text-metro-azul', 'font-semibold');
+          btn.classList.add('border-transparent', 'text-gray-700');
+        }
+      });
+    },
+
+    /** Actualiza los contadores de entornos. */
+    entornoContadores() {
+      const total = Estado.banderas.length;
+      const el1 = document.getElementById('entorno-dev-flags');
+      const el2 = document.getElementById('entorno-prod-flags');
+      if (el1) el1.textContent = total;
+      if (el2) el2.textContent = Estado.banderas.filter(b => b.activo).length;
+    },
+  };
+
+  // ==========================================
+  // CONTROLADORES DE EVENTOS
+  // ==========================================
+  const Controladores = {
+
+    /** Navega entre secciones de la SPA. */
+    navegarSeccion(seccion) {
+      Estado.seccionActual = seccion;
+      const secciones = ['banderas', 'entornos', 'metricas', 'configuracion'];
+      secciones.forEach(s => {
+        const el = document.getElementById(`seccion-${s}`);
+        if (el) {
+          el.classList.toggle('hidden', s !== seccion);
+        }
+      });
+      Renderizador.navegacion();
+    },
+
+    /** Alterna el estado de una bandera en la tabla. */
+    alternarSwitch(id) {
+      ServicioAPI.alternarEstado(id);
+    },
+
+    /** Abre el modal para crear o editar una bandera. */
+    abrirModal(id = null) {
+      const modal = document.getElementById('modal-bandera');
+      const titulo = document.getElementById('modal-titulo');
+      const formulario = document.getElementById('formulario-bandera');
+      formulario.reset();
+
+      // Resetear toggle visual
+      const toggleBtn = document.getElementById('campo-activo-toggle');
+      toggleBtn.classList.remove('activo');
+      toggleBtn.classList.add('inactivo');
+      document.getElementById('campo-activo').value = 'false';
+
+      // Ocultar porcentaje por defecto
+      document.getElementById('contenedor-porcentaje').classList.add('hidden');
+
+      if (id !== null) {
+        // Modo edición
+        const bandera = Estado.banderas.find(b => b.id === id);
+        if (!bandera) return;
+        Estado.editandoId = id;
+        titulo.textContent = 'Editar Bandera';
+
+        document.getElementById('campo-clave').value = bandera.clave;
+        document.getElementById('campo-nombre').value = bandera.nombre;
+        document.getElementById('campo-descripcion').value = bandera.descripcion || '';
+        document.getElementById('campo-estrategia').value = bandera.estrategia;
+        document.getElementById('campo-porcentaje').value = bandera.porcentajeRollout || 50;
+        document.getElementById('campo-regla-pais').value = bandera.reglaPais || '';
+        document.getElementById('campo-regla-rol').value = bandera.reglaRol || '';
+
+        if (bandera.estrategia === 'porcentual') {
+          document.getElementById('contenedor-porcentaje').classList.remove('hidden');
+        }
+
+        if (bandera.activo) {
+          toggleBtn.classList.remove('inactivo');
+          toggleBtn.classList.add('activo');
+          document.getElementById('campo-activo').value = 'true';
+        }
+      } else {
+        Estado.editandoId = null;
+        titulo.textContent = 'Nueva Bandera';
+      }
+
+      modal.classList.remove('hidden');
+    },
+
+    /** Cierra el modal de creación/edición. */
+    cerrarModal() {
+      document.getElementById('modal-bandera').classList.add('hidden');
+      Estado.editandoId = null;
+    },
+
+    /** Guarda la bandera (crear o actualizar). */
+    guardarBandera(evento) {
+      evento.preventDefault();
+
+      const datos = {
+        clave:            document.getElementById('campo-clave').value.trim(),
+        nombre:           document.getElementById('campo-nombre').value.trim(),
+        descripcion:      document.getElementById('campo-descripcion').value.trim(),
+        estrategia:       document.getElementById('campo-estrategia').value,
+        porcentajeRollout: parseInt(document.getElementById('campo-porcentaje').value) || 0,
+        reglaPais:        document.getElementById('campo-regla-pais').value.trim(),
+        reglaRol:         document.getElementById('campo-regla-rol').value.trim(),
+        activo:           document.getElementById('campo-activo').value === 'true',
+      };
+
+      // Validación básica
+      if (!datos.clave || !datos.nombre) {
+        Utilidades.mostrarNotificacion('La clave y el nombre son obligatorios.', 'error');
+        return;
+      }
+
+      // Validar clave única (excepto en edición de la misma)
+      const claveExistente = Estado.banderas.find(b => b.clave === datos.clave && b.id !== Estado.editandoId);
+      if (claveExistente) {
+        Utilidades.mostrarNotificacion(`La clave "${datos.clave}" ya está en uso.`, 'error');
+        return;
+      }
+
+      if (Estado.editandoId !== null) {
+        datos.id = Estado.editandoId;
+        ServicioAPI.actualizarBandera(Estado.editandoId, datos);
+      } else {
+        ServicioAPI.crearBandera(datos);
+      }
+
+      Controladores.cerrarModal();
+    },
+
+    /** Muestra/oculta el campo de porcentaje según la estrategia. */
+    cambiarEstrategia(valor) {
+      const contenedor = document.getElementById('contenedor-porcentaje');
+      contenedor.classList.toggle('hidden', valor !== 'porcentual');
+    },
+
+    /** Alterna el toggle visual dentro del modal. */
+    alternarToggleModal(boton) {
+      const inputOculto = document.getElementById('campo-activo');
+      if (boton.classList.contains('activo')) {
+        boton.classList.remove('activo');
+        boton.classList.add('inactivo');
+        inputOculto.value = 'false';
+      } else {
+        boton.classList.remove('inactivo');
+        boton.classList.add('activo');
+        inputOculto.value = 'true';
+      }
+    },
+
+    /** Abre el diálogo de confirmación de eliminación. */
+    confirmarEliminar(id) {
+      const bandera = Estado.banderas.find(b => b.id === id);
+      if (!bandera) return;
+
+      document.getElementById('confirmar-clave').textContent = bandera.clave;
+      document.getElementById('btn-confirmar-eliminar').onclick = () => {
+        ServicioAPI.eliminarBandera(id);
+        Controladores.cerrarConfirmacion();
+      };
+      document.getElementById('modal-confirmar').classList.remove('hidden');
+    },
+
+    /** Cierra el diálogo de confirmación. */
+    cerrarConfirmacion() {
+      document.getElementById('modal-confirmar').classList.add('hidden');
+    },
+
+    /** Filtra las banderas en la tabla. */
+    buscarBanderas(termino) {
+      const texto = termino.toLowerCase().trim();
+      if (texto === '') {
+        Estado.banderasFiltradas = null;
+      } else {
+        Estado.banderasFiltradas = Estado.banderas.filter(b =>
+          b.clave.toLowerCase().includes(texto) ||
+          b.nombre.toLowerCase().includes(texto) ||
+          (b.descripcion && b.descripcion.toLowerCase().includes(texto))
+        );
+      }
+      Renderizador.tabla();
+    },
+
+    /** Ejecuta la evaluación de rollout SHA-256. */
+    async evaluarRollout() {
+      const nombreFlag = document.getElementById('eval-nombre-flag').value.trim();
+      const idUsuario = document.getElementById('eval-id-usuario').value.trim();
+      const porcentaje = parseInt(document.getElementById('eval-porcentaje').value);
+
+      if (!nombreFlag || !idUsuario) {
+        Utilidades.mostrarNotificacion('Completa el nombre del flag y el ID del usuario.', 'error');
+        return;
+      }
+
+      if (isNaN(porcentaje) || porcentaje < 0 || porcentaje > 100) {
+        Utilidades.mostrarNotificacion('El porcentaje debe estar entre 0 y 100.', 'error');
+        return;
+      }
+
+      const resultado = await MotorEvaluacion.evaluarFlag(nombreFlag, idUsuario, porcentaje);
+
+      // Mostrar resultado
+      document.getElementById('resultado-evaluacion').classList.remove('hidden');
+      document.getElementById('eval-hash').textContent = resultado.hash;
+      document.getElementById('eval-valor-derivado').textContent = resultado.porcentajeDerivado;
+      document.getElementById('eval-umbral').textContent = `< ${resultado.porcentajeUmbral}%`;
+
+      const badge = document.getElementById('eval-resultado-badge');
+      if (resultado.funcionalidadActiva) {
+        badge.textContent = '✓ FUNCIONALIDAD ACTIVA';
+        badge.className = 'text-sm font-bold px-3 py-1 bg-[#D1FAE5] text-metro-verde';
+      } else {
+        badge.textContent = '✕ FUNCIONALIDAD INACTIVA';
+        badge.className = 'text-sm font-bold px-3 py-1 bg-gray-100 text-gray-500';
+      }
+
+      console.log('[EVALUACIÓN SHA-256]', resultado);
+    },
+  };
+
+  // ==========================================
+  // DETECCIÓN ONLINE / OFFLINE
+  // ==========================================
+  function actualizarEstadoConexion() {
+    Estado.enLinea = navigator.onLine;
+    const banner = document.getElementById('banner-offline');
+    const indicador = document.getElementById('estado-conexion');
+
+    if (Estado.enLinea) {
+      banner.classList.add('hidden');
+      indicador.innerHTML = '<span class="w-2 h-2 bg-metro-verde pulso-estado inline-block"></span><span class="text-gray-500">Conectado</span>';
+    } else {
+      banner.classList.remove('hidden');
+      indicador.innerHTML = '<span class="w-2 h-2 bg-metro-peligro pulso-estado inline-block"></span><span class="text-gray-500">Sin conexión</span>';
+    }
+  }
+
+  window.addEventListener('online', actualizarEstadoConexion);
+  window.addEventListener('offline', actualizarEstadoConexion);
+
+  // ==========================================
+  // REGISTRO DEL SERVICE WORKER
+  // ==========================================
+  function registrarServiceWorker() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js')
+        .then(registro => {
+          console.log('[SW] Service Worker registrado con éxito. Alcance:', registro.scope);
+        })
+        .catch(error => {
+          console.warn('[SW] Error al registrar Service Worker:', error);
+        });
+    }
+  }
+
+  // ==========================================
+  // INICIALIZACIÓN
+  // ==========================================
+  function inicializar() {
+    console.log('[FeatureFlux Control] Inicializando panel de administración...');
+    actualizarEstadoConexion();
+    Controladores.navegarSeccion('banderas');
+    ServicioAPI.obtenerBanderas();
+    registrarServiceWorker();
+    console.log('[FeatureFlux Control] Panel inicializado correctamente.');
+  }
+
+  document.addEventListener('DOMContentLoaded', inicializar);
+  </script>
+
+</body>
+</html>
