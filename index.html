@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FeatureFlux Control - Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+  <meta name="description" content="Panel de administración FeatureFlux Control" />
+  <style>
+    html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    .env-selector { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+    .env-selector select { padding: 6px; border: 1px solid var(--border); border-radius: 4px; min-width: 150px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-main">FeatureFlux</div>
+      </div>
+      <nav class="menu">
+        <button class="menu-item active" data-target="view-banderas">Banderas de Características</button>
+        <button class="menu-item" data-target="view-metricas">Métricas de Uso</button>
+        <button class="menu-item" data-target="view-auditoria">Auditoría</button>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <!-- ═══ Vista 1: Banderas de Características ═══ -->
+      <div id="view-banderas" class="view">
+        <header class="page-header">
+          <h1>Gestión de Feature Flags</h1>
+          <div class="env-selector">
+            <label for="currentEnv">Entorno activo:</label>
+            <select id="currentEnv" class="env-input">
+              <option value="v1.0.0">v1.0.0</option>
+              <option value="DEV">DEV</option>
+              <option value="PROD">PROD</option>
+            </select>
+          </div>
+          <div class="header-actions">
+            <button id="importBtn" class="btn">Importar JSON</button>
+            <button id="exportBtn" class="btn">Exportar JSON</button>
+            <button id="newFlagBtn" class="btn primary">+ Nueva Bandera</button>
+          </div>
+        </header>
+
+        <section class="tiles">
+          <div class="tile">
+            <div class="tile-title">Total de Flags</div>
+            <div id="totalFlags" class="tile-value">0</div>
+          </div>
+          <div class="tile">
+            <div class="tile-title">Flags Activos (Entorno)</div>
+            <div id="activeFlags" class="tile-value active">0</div>
+          </div>
+        </section>
+
+        <section class="table-wrap">
+          <table class="flags-table" id="flagsTable">
+            <thead>
+              <tr>
+                <th>Clave</th>
+                <th>Nombre / Descripción</th>
+                <th>Estrategia (Entorno)</th>
+                <th>Estado (Entorno)</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- ═══ Vista 3: Métricas de Uso ═══ -->
+      <div id="view-metricas" class="view hidden">
+        <header class="page-header">
+          <h1>Métricas de Uso (Últimas 24h)</h1>
+        </header>
+        <section class="panel">
+          <h2 class="panel-title">Evaluaciones por Flag</h2>
+          <table class="flags-table" id="metricsTable">
+            <thead>
+              <tr>
+                <th>Clave del Flag</th>
+                <th>Evaluaciones Totales</th>
+                <th>Activaciones</th>
+                <th>Tasa de activación</th>
+              </tr>
+            </thead>
+            <tbody id="metricsTableBody">
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- ═══ Vista 4: Auditoría ═══ -->
+      <div id="view-auditoria" class="view hidden">
+        <header class="page-header">
+          <h1>Registro de Auditoría</h1>
+        </header>
+        <section class="panel">
+          <table class="flags-table" id="auditTable">
+            <thead>
+              <tr>
+                <th>Fecha/Hora</th>
+                <th>Flag</th>
+                <th>Acción</th>
+                <th>Entorno</th>
+                <th>Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody">
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <header class="modal-header">
+        <h2 id="modalTitle">Nueva Bandera</h2>
+      </header>
+      <form id="flagForm" class="modal-body">
+        <input type="hidden" name="id" id="flagId" />
+        <label>Clave
+          <input name="key" id="flagKey" required />
+        </label>
+        <label>Nombre
+          <input name="name" id="flagName" required />
+        </label>
+        <label>Descripción
+          <input name="description" id="flagDesc" />
+        </label>
+        <label>Estrategia (En este entorno)
+          <select name="strategy" id="flagStrategy">
+            <option value="global">Global</option>
+            <option value="porcentual">Rollout porcentual</option>
+            <option value="usuarios">Usuarios específicos</option>
+          </select>
+        </label>
+        
+        <div id="extraFields" class="extra-fields hidden">
+          <label id="lblPorcentaje" class="hidden">Porcentaje
+            <input type="number" name="porcentajeRollout" id="flagPercent" min="0" max="100" />
+          </label>
+          <label id="lblPais" class="hidden">Países
+            <input type="text" name="reglaPais" id="flagCountry" placeholder="ES,MX,CO" />
+          </label>
+          <label id="lblRol" class="hidden">Roles
+            <input type="text" name="reglaRol" id="flagRole" placeholder="ADMIN,BETA" />
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="cancelBtn" class="btn">Cancelar</button>
+          <button type="submit" id="submitBtn" class="btn primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" style="display:none" accept=".json" />
+  <script src="app.js" type="module"></script>
+</body>
+</html>
